@@ -214,3 +214,80 @@ test("都道府県の集計からランキングを計算する", () => {
   assert.equal(byType[0].pref.code, 1); // 北海道は100%
   assert.equal(byType[0].rank, 1);
 });
+
+// ---------------------------------------------------------- 県の集計への投票
+test("票が決まった数に届くまでは「集計中・あと◯票」", () => {
+  assert.equal(TF.CONFIG.MIN_VOTES_TO_SHOW, 20);
+  assert.equal(C.minVotes(), 20);
+  const two = C.tallyStatus({ ENFP: 2 });
+  assert.equal(two.total, 2);
+  assert.equal(two.ready, false);
+  assert.equal(two.remaining, 18);
+  assert.equal(two.progress, 10);
+  const nineteen = C.tallyStatus({ INFP: 10, ENFP: 9 });
+  assert.equal(nineteen.ready, false);
+  assert.equal(nineteen.remaining, 1);
+  const twenty = C.tallyStatus({ INFP: 10, ENFP: 10 });
+  assert.equal(twenty.ready, true);
+  assert.equal(twenty.remaining, 0);
+  assert.equal(twenty.progress, 100);
+  // 0票は「順位を出せる」にならない（基準が0でも）
+  assert.equal(C.tallyStatus({}).ready, false);
+  assert.equal(C.tallyStatus({}, 0).ready, false);
+  assert.equal(C.tallyStatus({ INFP: 1 }, 0).ready, true);
+  // 基準は引数でも変えられる
+  assert.equal(C.tallyStatus({ INFP: 4 }, 5).remaining, 1);
+});
+
+test("タイプ別の県ランキングは、票が足りない県を並べない", () => {
+  const stats = { prefs: { 13: { INFP: 15, ENFP: 10 }, 1: { INFP: 2 } } };
+  const all = C.prefRankingForType(stats, "INFP");
+  assert.equal(all.length, 2); // 基準を渡さなければ従来どおり
+  const ready = C.prefRankingForType(stats, "INFP", null, 20);
+  assert.equal(ready.length, 1);
+  assert.equal(ready[0].pref.code, 13);
+  assert.equal(ready[0].rank, 1);
+});
+
+test("「◯人目」は、取り直した集計のその県・そのタイプの票数", () => {
+  const stats = { prefs: { 13: { INFP: 12, ENFP: 3 }, 27: { ESFP: 1 } } };
+  assert.equal(C.nthVoter(stats, 13, "INFP"), 12);
+  assert.equal(C.nthVoter(stats, "13", "INFP"), 12); // 県コードが文字列でも
+  assert.equal(C.nthVoter(stats, 27, "ESFP"), 1); // 票が少なくても出す
+  // 自分の票がまだ入っていない（0票・県がない）ときは null
+  assert.equal(C.nthVoter(stats, 27, "INFP"), null);
+  assert.equal(C.nthVoter(stats, 1, "INFP"), null);
+  assert.equal(C.nthVoter({ prefs: {} }, 13, "INFP"), null);
+  assert.equal(C.nthVoter(null, 13, "INFP"), null);
+});
+
+test("投票済みの判定：はじめて／同じ内容／変更", () => {
+  assert.equal(C.voteChange(null, 13, "INFP"), "new");
+  assert.equal(C.voteChange({ pref: 13, type: null }, 13, "INFP"), "new");
+  assert.equal(C.voteChange({ pref: 13, type: "INFP" }, 13, "INFP"), "same");
+  assert.equal(C.voteChange({ pref: "13", type: "INFP" }, 13, "INFP"), "same");
+  assert.equal(C.voteChange({ pref: 13, type: "INFP" }, 27, "INFP"), "change");
+  assert.equal(C.voteChange({ pref: 13, type: "INFP" }, 13, "ENFP"), "change");
+});
+
+test("端末のIDは保存できるときだけ使う（保存できなければ null＝投票を送らない）", () => {
+  const mem = () => {
+    const m = new Map();
+    return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) };
+  };
+  let n = 0;
+  const make = () => "id-" + ++n;
+  const s = mem();
+  const first = C.persistentId(s, "k", make);
+  assert.equal(first, "id-1");
+  assert.equal(C.persistentId(s, "k", make), "id-1"); // 2回目も同じID（票は上書き）
+  // 保存しようとするとエラーになる
+  const throwing = { getItem: () => null, setItem: () => { throw new Error("QuotaExceeded"); } };
+  assert.equal(C.persistentId(throwing, "k", make), null);
+  // 読み出しからエラー
+  const blocked = { getItem: () => { throw new Error("SecurityError"); }, setItem: () => {} };
+  assert.equal(C.persistentId(blocked, "k", make), null);
+  // 保存したことにしても、読み戻せない
+  const forgetful = { getItem: () => null, setItem: () => {} };
+  assert.equal(C.persistentId(forgetful, "k", make), null);
+});

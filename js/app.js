@@ -26,6 +26,14 @@
   function myType() {
     return store.result && TYPES[store.result.type] ? store.result.type : null;
   }
+  // この端末から投票済みか（store.vote = { pref, type, at, nth }。nth は最初に出した「◯人目」）
+  function hasVote() {
+    var v = store.vote;
+    return !!(v && TYPES[v.type] && TF.prefByCode(Number(v.pref)));
+  }
+  function voteText(v) {
+    return TF.prefByCode(Number(v.pref)).name + "・" + v.type + "タイプ";
+  }
 
   // 今日の訪問を記録（スタンプ用）
   (function recordVisit() {
@@ -104,6 +112,11 @@
         avatar(l.who, l.face) +
         '<p class="bubble"><span class="who ' + l.who + '">' + esc(info.name) + "</span>" + esc(l.text) + "</p></div>";
     }).join("") + "</div>";
+  }
+  // 「投票済み：東京都・INFPタイプ」の1行
+  function votedLine(extra) {
+    if (!hasVote()) return "";
+    return '<p class="voted-line">' + icon("vote") + "<span>投票済み：<b>" + esc(voteText(store.vote)) + "</b></span>" + (extra || "") + "</p>";
   }
   function starsHtml(n) {
     var s = "";
@@ -190,7 +203,7 @@
     }
   }
 
-  var NAV_OF = { "": "home", quiz: "home", result: "home", type: "types", types: "types", fortune: "fortune", ranking: "ranking", compat: "compat" };
+  var NAV_OF = { "": "home", quiz: "home", result: "home", vote: "home", type: "types", types: "types", fortune: "fortune", ranking: "ranking", compat: "compat" };
 
   function route() {
     var r = parseHash();
@@ -207,6 +220,7 @@
       case "": title = renderHome(); break;
       case "quiz": title = renderQuiz(); break;
       case "result": title = renderResultRoute(); break;
+      case "vote": title = renderVote(r.parts, r.query); break;
       case "type": title = renderTypeRoute(r.parts[1]); break;
       case "types": title = renderTypes(); break;
       case "fortune": title = renderFortune(r.query); break;
@@ -289,7 +303,7 @@
     var stats = statsCache && statsCache.ready ? statsCache : { prefs: {} };
     return '<div class="mini-map" aria-hidden="true">' + TF.PREFECTURES.map(function (p) {
       var r = C.rankCounts(stats.prefs[p.code]);
-      var cls = r.total ? g(r.list[0].type) : "";
+      var cls = C.tallyStatus(stats.prefs[p.code]).ready ? g(r.list[0].type) : "";
       var pos = p.w ? "grid-column:" + (p.x + 1) + " / span " + p.w + ";grid-row:" + (p.y + 1) + " / span " + p.h : "grid-column:" + (p.x + 1) + ";grid-row:" + (p.y + 1);
       return '<i class="' + cls + '" style="' + pos + '"></i>';
     }).join("") + "</div>";
@@ -307,11 +321,22 @@
     var pairB = TYPES[pairA].best[0].t;
     var pairScore = C.compat(pairA, pairB).score;
 
-    var startBtns = inProgress
-      ? '<div class="btn-row"><a class="btn btn-zunda btn-lg" href="#/quiz">続きから（' + answered + "/" + Q.length + "）" + icon("arrowR") + "</a>" +
-        '<button class="btn btn-lg" type="button" data-action="restart">最初から</button></div>'
-      : '<div class="btn-row"><button class="btn btn-zunda btn-lg" type="button" data-action="restart">' + (mine ? "もう一度診断する" : "診断をはじめる") + icon("arrowR") + "</button>" +
-        '<a class="btn btn-lg" href="#/types">16タイプを見る</a></div>';
+    // 入口は2つ：診断する／自分のタイプを知っている（→ タイプ → 県 → 投票）
+    var live = TF.stats.isLive();
+    var knowBtn = live
+      ? '<a class="btn btn-metan btn-lg" href="#/vote">自分のタイプを知っている' + icon("arrowR") + "</a>"
+      : '<a class="btn btn-lg" href="#/types">16タイプを見る</a>';
+    var startBtns = '<div class="entry-btns">' +
+      (inProgress
+        ? '<a class="btn btn-zunda btn-lg" href="#/quiz">診断の続きから（' + answered + "/" + Q.length + "）" + icon("arrowR") + "</a>"
+        : '<button class="btn btn-zunda btn-lg" type="button" data-action="restart">' + (mine ? "もう一度診断する（約3分）" : "診断する（20問・約3分）") + icon("arrowR") + "</button>") +
+      knowBtn + "</div>" +
+      (inProgress ? '<button class="btn btn-ghost btn-sm" type="button" data-action="restart">診断を最初からやり直す</button>' : "") +
+      (live
+        ? (hasVote()
+          ? votedLine('<a class="text-link" href="#/vote/done">結果を見る</a>')
+          : '<p class="entry-note">どちらも最後に住んでいる県をえらぶと、県ごとのタイプ集計に入ります。</p>')
+        : "");
 
     var hero = '<section class="hero" aria-labelledby="heroTitle">' +
       '<div class="hero-copy">' +
@@ -546,22 +571,27 @@
     return '<ul class="dot-list' + (warn ? " warn" : "") + '">' + items.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
   }
 
-  function voteCard(code) {
-    var v = store.vote;
-    var opts = TF.PREFECTURES.map(function (p) {
-      return '<option value="' + p.code + '"' + (v && v.pref === p.code ? " selected" : "") + ">" + p.name + "</option>";
-    }).join("");
-    var done = v && v.type === code;
-    return '<section class="card" id="voteCard" aria-labelledby="voteTitle">' +
-      '<h2 class="sec-title" id="voteTitle">都道府県ランキングに参加</h2>' +
-      (done
-        ? '<div class="vote-done">' + icon("vote") + "<span>" + esc(TF.prefByCode(v.pref).name) + " の " + code + " として参加中なのだ！</span></div>" +
-          '<div class="btn-row" style="margin-top:var(--s4)"><a class="btn btn-zunda btn-sm" href="#/ranking?pref=' + v.pref + '">' + esc(TF.prefByCode(v.pref).name) + "のランキングを見る</a>" +
-          '<button class="btn btn-sm" type="button" data-action="vote-change">住んでいる県を変える</button></div>'
-        : '<p class="small" style="color:var(--ink-2)">住んでいる都道府県を教えてね。あなたの1票で、県別ランキングが変わるのだ。タイプと都道府県だけを匿名で集計します。</p>' +
-          '<div class="vote-row"><label><span class="sr-only">都道府県</span><select class="select" id="votePref"><option value="">都道府県をえらぶ</option>' + opts + "</select></label>" +
-          '<button class="btn btn-zunda" type="button" data-action="vote" data-type="' + code + '">参加する</button></div>') +
-      "</section>";
+  // 結果画面の「県の集計に参加」カード（診断 → 結果 → 県 → 投票）
+  function resultVoteCard(code) {
+    if (!TF.stats.isLive()) return "";
+    var v = hasVote() ? store.vote : null;
+    var prefQ = v ? "&pref=" + v.pref : "";
+    var body;
+    if (!v) {
+      body = '<h2 class="sec-title" id="voteTitle">県ごとの集計に参加しよう</h2>' +
+        '<p class="small join-lead">住んでいる県をえらぶだけ。あなたの ' + code + ' が、県ごとのタイプ集計に入るのだ。</p>' +
+        '<a class="btn btn-zunda btn-lg btn-block" href="#/vote/pref?type=' + code + '&from=result">住んでいる県をえらぶ' + icon("arrowR") + "</a>";
+    } else if (v.type === code) {
+      body = '<h2 class="sec-title" id="voteTitle">県ごとの集計に参加中</h2>' + votedLine() +
+        '<div class="btn-row" style="margin-top:var(--s3)"><a class="btn btn-zunda btn-sm" href="#/vote/done">投票した結果を見る</a>' +
+        '<a class="btn btn-sm" href="#/vote/pref?type=' + code + prefQ + '&from=result">県を変える</a></div>';
+    } else {
+      body = '<h2 class="sec-title" id="voteTitle">県ごとの集計に参加中</h2>' + votedLine() +
+        '<p class="small join-lead">今回の診断は ' + code + '。投票をこのタイプに変えても、票は増えずに入れ替わるだけなのだ。</p>' +
+        '<div class="btn-row" style="margin-top:var(--s3)"><a class="btn btn-zunda btn-sm" href="#/vote/pref?type=' + code + prefQ + '&from=result">' + code + "に変更する</a>" +
+        '<a class="btn btn-sm" href="#/vote/done">投票した結果を見る</a></div>';
+    }
+    return '<section class="card join-card" aria-labelledby="voteTitle">' + body + "</section>";
   }
 
   function panelBlock(iconName, title, body) {
@@ -632,6 +662,7 @@
       "</div>" +
       '<div class="dx-foot">' + TF.navArt("zunda", { face: true, decorative: true }) + "<span>16タイプ せいかくラボ ・ 20問の性格診断</span></div>" +
       "</article>" +
+      (isResult ? resultVoteCard(code) : "") +
       pending +
       '<section aria-label="ナビゲーターのコメント">' + talk(t.talk) + "</section>" +
       '<section class="card zukan-memo" aria-labelledby="memoTitle">' +
@@ -649,8 +680,7 @@
         ? '<section class="card" aria-labelledby="friendTitle" style="background:var(--metan-tint);border-color:transparent"><h2 class="sec-title" id="friendTitle">友達との相性を診断</h2>' +
           '<p class="small" style="color:var(--ink-2)">このリンクを送ると、友達が診断したあとに、あなたとの相性がわかるのだ。</p>' +
           '<div class="btn-row" style="margin-top:var(--s4)"><button class="btn btn-metan" type="button" data-share="friend" data-share-text="' + esc("わたしは" + code + "だったよ！ 相性を診断してみて！") + '" data-share-url="' + esc(friendUrl) + '">' + icon("users") + "相性診断を送る</button>" +
-          '<button class="btn" type="button" data-copy="' + esc(friendUrl) + '">' + icon("link") + "リンクをコピー</button></div></section>" +
-          (TF.stats.isLive() ? voteCard(code) : "")
+          '<button class="btn" type="button" data-copy="' + esc(friendUrl) + '">' + icon("link") + "リンクをコピー</button></div></section>"
         : "") +
       (!isResult
         ? '<section class="card"><h2 class="sec-title">このタイプをシェア</h2>' + shareButtons(shareText, typeShareUrl(code), "type") + "</section>" +
@@ -667,31 +697,221 @@
     setView(html);
     bindCommon();
     bindTabs();
+  }
 
-    // 投票
-    var voteBtn = main.querySelector('[data-action="vote"]');
-    if (voteBtn) voteBtn.addEventListener("click", function () {
-      var sel = document.getElementById("votePref");
-      var pref = Number(sel.value);
-      if (!pref) { toast("都道府県をえらんでほしいのだ！"); sel.focus(); return; }
-      voteBtn.disabled = true;
-      TF.stats.submitVote(pref, code).then(function (r) {
-        store.vote = { pref: pref, type: code, at: Date.now() };
+  // ============================================================
+  //  県の集計に参加：タイプ → 住んでいる県 → 投票 → 投票後
+  //  #/vote（タイプをえらぶ） #/vote/pref?type=INFP（県をえらぶ） #/vote/done（投票後）
+  // ============================================================
+  function voteSteps(now) {
+    return '<ol class="steps" aria-label="参加の手順">' + ["タイプ", "住んでいる県", "投票"].map(function (s, i) {
+      var n = i + 1;
+      return '<li class="' + (n < now ? "done" : n === now ? "now" : "") + '"' + (n === now ? ' aria-current="step"' : "") + "><b>" + n + "</b>" + s + "</li>";
+    }).join("") + "</ol>";
+  }
+
+  function renderVote(parts, query) {
+    if (!TF.stats.isLive()) { go("#/ranking", true); return null; }
+    if (parts[1] === "done") return renderVoteDone();
+    var type = String(query.get("type") || "").toUpperCase();
+    if (parts[1] === "pref" && TYPES[type]) return renderVotePref(type, query);
+    if (parts[1]) { go("#/vote", true); return null; }
+    return renderVoteType();
+  }
+
+  // 1. タイプを16個からえらぶ
+  function renderVoteType() {
+    var mine = myType();
+    var v = hasVote() ? store.vote : null;
+    var html = '<div class="page-head"><span class="eyebrow">JOIN</span><h1 class="page-title">あなたのタイプは？</h1>' +
+      '<p class="page-lead">自分のタイプを知っている人は、えらぶだけでOK。次に住んでいる県をえらぶと、県ごとのタイプ集計に入ります。</p></div>' +
+      '<div class="stack">' + voteSteps(1) +
+      (v ? votedLine('<span class="small muted">変更しても票は増えません</span>') : "") +
+      '<div class="vote-groups">' +
+      TF.GROUP_ORDER.map(function (gk) {
+        var codes = TF.TYPE_ORDER.filter(function (c) { return TF.groupOf(c) === gk; });
+        return '<section class="vote-group g-' + gk + '" aria-labelledby="vg-' + gk + '"><h2 id="vg-' + gk + '">' + TF.GROUPS[gk].name + "</h2>" +
+          '<div class="vote-types">' + codes.map(function (c) {
+            var note = v && v.type === c ? "前回えらんだ" : mine === c ? "診断結果" : "";
+            return '<a class="card vote-type ' + g(c) + (note ? " marked" : "") + '" href="#/vote/pref?type=' + c + (v ? "&pref=" + v.pref : "") + '">' +
+              (note ? '<span class="badge mine">' + note + "</span>" : "") +
+              '<span class="art">' + animal(c) + '</span><b class="latin">' + c + "</b><small>" + esc(TYPES[c].nick) + "</small></a>";
+          }).join("") + "</div></section>";
+      }).join("") + "</div>" +
+      '<section class="card tint vote-unsure">' + avatar("zunda") +
+      '<div><b>タイプがわからない人は、診断してほしいのだ！</b>' +
+      '<div style="margin-top:var(--s2)"><button class="btn btn-sm btn-zunda" type="button" data-action="restart">診断する（20問・約3分）</button></div></div></section>' +
+      "</div>";
+    main.classList.add("wide");
+    setView(html);
+    bindCommon();
+    return "タイプをえらぶ";
+  }
+
+  // 2. 住んでいる県をえらんで投票する
+  function renderVotePref(type, query) {
+    var t = TYPES[type];
+    var v = hasVote() ? store.vote : null;
+    var fromResult = query.get("from") === "result";
+    var sel = TF.prefByCode(Number(query.get("pref"))) ? Number(query.get("pref")) : (v ? Number(v.pref) : 0);
+    var canStore = TF.stats.canStoreId();
+
+    var regions = [];
+    TF.PREFECTURES.forEach(function (p) { if (regions.indexOf(p.region) === -1) regions.push(p.region); });
+    var list = regions.map(function (rg) {
+      return '<section class="pref-region"><h3>' + esc(rg) + '</h3><div class="pref-btns">' +
+        TF.PREFECTURES.filter(function (p) { return p.region === rg; }).map(function (p) {
+          return '<button type="button" class="pref-btn" data-pick="' + p.code + '" aria-pressed="' + (p.code === sel) + '">' + esc(p.name) + "</button>";
+        }).join("") + "</div></section>";
+    }).join("");
+
+    var html = '<div class="page-head"><span class="eyebrow">JOIN</span><h1 class="page-title">住んでいる県は？</h1>' +
+      '<p class="page-lead">県をタップして、下のボタンで投票してね。集めるのはタイプと県だけです。</p></div>' +
+      '<div class="stack">' + voteSteps(2) +
+      '<div class="card chosen-type ' + g(type) + '"><div class="disc-sm">' + animal(type) + "</div>" +
+      '<div><div class="small muted">あなたのタイプ</div><div class="code latin">' + type + '</div><div class="nick">' + esc(t.nick) + "</div></div>" +
+      '<a class="btn btn-sm" href="' + (fromResult ? "#/result" : "#/vote") + '">' + (fromResult ? "結果にもどる" : "タイプを変える") + "</a></div>" +
+      (v ? votedLine('<span class="small muted">変更しても票は増えません</span>') : "") +
+      '<div class="card pref-list" role="group" aria-label="都道府県をえらぶ">' + list + "</div>" +
+      '<div class="vote-bar" id="voteBar" aria-live="polite"></div>' +
+      "</div>";
+    setView(html);
+    bindCommon();
+
+    var bar = document.getElementById("voteBar");
+    function drawBar() {
+      if (!canStore) {
+        bar.innerHTML = '<div class="notice">' + icon("warn") + "<span>このブラウザは、投票したことを覚えておけない設定になっているのだ。1人1票を守るため、ここからは投票できないのだ。ふだんのブラウザで開いてみてね。</span></div>";
+        return;
+      }
+      var kind = sel ? C.voteChange(v, sel, type) : null;
+      var text, btn;
+      if (!sel) {
+        text = "住んでいる県をタップしてね";
+        btn = '<button class="btn btn-zunda btn-lg" type="button" disabled>投票する</button>';
+      } else if (kind === "same") {
+        text = "<b>" + esc(TF.prefByCode(sel).name) + "・" + type + "タイプ</b>で投票済みなのだ";
+        btn = '<a class="btn btn-zunda btn-lg" href="#/vote/done">投票した結果を見る' + icon("arrowR") + "</a>";
+      } else {
+        text = "<b>" + esc(TF.prefByCode(sel).name) + "・" + type + "タイプ</b>" +
+          (kind === "change" ? '<span class="small">前の投票（' + esc(voteText(v)) + "）と入れ替わります。票は1つのままです</span>" : "");
+        btn = '<button class="btn btn-zunda btn-lg" type="button" data-action="send-vote">' + (kind === "change" ? "この内容に変更する" : "この内容で投票する") + icon("arrowR") + "</button>";
+      }
+      bar.innerHTML = '<p class="vote-bar-text">' + text + "</p>" + btn;
+      var send = bar.querySelector('[data-action="send-vote"]');
+      if (send) send.addEventListener("click", function () { sendVote(send); });
+    }
+
+    function sendVote(btn) {
+      if (btn.disabled) return;
+      var label = btn.innerHTML;
+      btn.disabled = true;
+      btn.textContent = "送っています…";
+      main.querySelectorAll("[data-pick]").forEach(function (b) { b.disabled = true; });
+      var pref = sel;
+      TF.stats.submitVote(pref, type).then(function (r) {
+        if (!document.getElementById("voteBar")) return; // 画面が変わっていたら何もしない
+        if (r.reason === "busy") return;
+        if (!r.ok) {
+          toast(r.reason === "no-storage" ? "このブラウザからは投票できないのだ…" : "送れなかったのだ…時間をおいてもう一度試してね");
+          btn.disabled = false;
+          btn.innerHTML = label;
+          main.querySelectorAll("[data-pick]").forEach(function (b) { b.disabled = false; });
+          return;
+        }
+        // 前回と同じ県・タイプなら「◯人目」はそのまま、変えたら取り直す
+        var keepNth = v && C.voteChange(v, pref, type) === "same" ? v.nth : null;
+        store.vote = { pref: pref, type: type, at: Date.now(), nth: keepNth || null };
         save();
-        toast(r.ok ? "ランキングに参加したのだ！" : "送信に失敗したのだ…時間をおいて試してね");
-        if (!r.ok) { voteBtn.disabled = false; return; }
         statsCache = null; // 次にランキングを開いたとき最新を読み込む
-        route();
+        go("#/vote/done");
+      });
+    }
+
+    main.querySelectorAll("[data-pick]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        sel = Number(b.getAttribute("data-pick"));
+        main.querySelectorAll("[data-pick]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+        drawBar();
       });
     });
-    var changeBtn = main.querySelector('[data-action="vote-change"]');
-    if (changeBtn) changeBtn.addEventListener("click", function () {
-      store.vote = Object.assign({}, store.vote, { type: null });
-      save();
-      route();
-      var sel = document.getElementById("votePref");
-      if (sel) sel.focus();
-    });
+    drawBar();
+    return "住んでいる県をえらぶ";
+  }
+
+  // 県の集計（順位を出せる票数に届くまでは「集計中・あと◯票」）
+  function tallyHtml(title, counts, highlight) {
+    var st = C.tallyStatus(counts);
+    if (st.ready) {
+      return '<p class="small muted">回答 ' + fmt(st.total) + "人</p>" +
+        '<div style="margin-top:var(--s3)">' + rankRows(C.rankCounts(counts).list, 5, highlight) + "</div>";
+    }
+    return '<div class="tally-pending">' +
+      '<p class="tp-big">集計中・あと<b class="latin">' + st.remaining + "</b>票</p>" +
+      '<div class="meter" role="img" aria-label="' + C.minVotes() + "票のうち" + st.total + '票"><span style="width:' + st.progress + '%"></span></div>' +
+      '<p class="small muted">いま ' + st.total + "票。" + C.minVotes() + "票集まったら、" + esc(title) + "で多いタイプの順位を出すのだ。</p></div>";
+  }
+
+  // 3. 投票したあと
+  function renderVoteDone() {
+    if (!hasVote()) { go("#/vote", true); return null; }
+    var v = store.vote;
+    var pref = TF.prefByCode(Number(v.pref));
+    var t = TYPES[v.type];
+    var html = '<div class="page-head"><span class="eyebrow">THANK YOU</span><h1 class="page-title">投票ありがとうなのだ！</h1></div>' +
+      '<div class="stack">' + voteSteps(4) +
+      '<section class="card nth-card ' + g(v.type) + '" aria-live="polite"><div class="nth-art">' + animal(v.type) + '</div><div id="nthBox" class="nth-text"><p class="muted">集計をたしかめているのだ…</p></div></section>' +
+      '<section class="card" aria-labelledby="tallyTitle"><h2 class="sec-title" id="tallyTitle">' + esc(pref.name) + 'のいまの集計</h2><div id="prefTally"><p class="muted">読み込み中なのだ…</p></div>' +
+      '<div class="btn-row" style="margin-top:var(--s4)"><a class="btn btn-sm" href="#/ranking?pref=' + pref.code + '">' + icon("map") + "県別ランキングを見る</a></div></section>" +
+      '<section class="card tint">' + votedLine() +
+      '<p class="small muted" style="margin-top:var(--s1)">1つの端末から1票です。県やタイプをまちがえたとき・引っ越したときは変更できます（票は増えません）。</p>' +
+      '<div class="btn-row" style="margin-top:var(--s3)"><a class="btn btn-sm" href="#/vote/pref?type=' + v.type + "&pref=" + pref.code + '">投票した内容を変える</a>' +
+      '<a class="btn btn-sm btn-ghost" href="#/">ホームへ</a></div></section>' +
+      "</div>";
+    setView(html);
+    bindCommon();
+
+    function drawNth(n, stats) {
+      var box = document.getElementById("nthBox");
+      if (!box) return;
+      if (n) {
+        box.innerHTML = '<p class="nth-lead">あなたは</p>' +
+          '<p class="nth-main"><b>' + esc(pref.name) + '</b>で<span class="nth-num latin">' + fmt(n) + "</span>人目の</p>" +
+          '<p class="nth-type"><b class="latin">' + v.type + '</b><span class="nw">（' + esc(t.nick) + '）</span><span class="nw">タイプなのだ！</span></p>';
+        return;
+      }
+      box.innerHTML = '<p class="nth-main"><b>' + esc(pref.name) + "・" + v.type + "タイプ</b>で投票したのだ。</p>" +
+        '<p class="small muted">' + (stats.error ? "いま集計を読み込めなかったので、何人目かは少しあとで出すのだ。" : "集計に入るまで、少し時間がかかっているみたいなのだ。") + "</p>" +
+        '<button class="btn btn-sm" type="button" data-action="recheck" style="margin-top:var(--s2)">' + icon("refresh") + "もう一度たしかめる</button>";
+      box.querySelector('[data-action="recheck"]').addEventListener("click", function () { load(0); });
+    }
+    function drawTally(stats) {
+      var el = document.getElementById("prefTally");
+      if (!el) return;
+      el.innerHTML = stats.error
+        ? '<div class="notice">' + icon("warn") + "<span>集計を読み込めなかったのだ…。時間をおいて、もう一度開いてみてね。</span></div>"
+        : tallyHtml(pref.name, stats.prefs[pref.code] || {}, v.type);
+    }
+
+    var timer = null;
+    cleanup.push(function () { clearTimeout(timer); });
+    function load(tries) {
+      TF.stats.getStats({ fresh: !store.vote.nth }).then(function (stats) {
+        if (!document.getElementById("nthBox") || !hasVote()) return; // 画面が変わっていたら何もしない
+        if (!stats.error) statsCache = stats;
+        var n = store.vote.nth || (stats.error ? null : C.nthVoter(stats, v.pref, v.type));
+        // 自分の票がまだ集計に入っていなければ、少し待ってから取り直す
+        if (!n && !stats.error && tries < 3) {
+          timer = setTimeout(function () { load(tries + 1); }, 1500);
+          return;
+        }
+        if (n && !store.vote.nth) { store.vote.nth = n; save(); } // 最初に出した数字を覚えておく
+        drawNth(n, stats);
+        drawTally(stats);
+      });
+    }
+    load(0);
+    return "投票ありがとう";
   }
 
   // タブ（矢印キーで移動できる）
@@ -849,7 +1069,7 @@
     var selType = TYPES[String(query.get("type") || "").toUpperCase()] ? String(query.get("type")).toUpperCase() : mine || "INFP";
 
     var head = '<div class="page-head"><span class="eyebrow">PREFECTURE RANKING</span><h1 class="page-title">都道府県タイプランキング</h1>' +
-      '<p class="page-lead">あなたの県で多いのは、どのタイプ？ 地図のマスをタップしてね。</p></div>';
+      '<p class="page-lead">あなたの県で多いのは、どのタイプ？ 地図のマスをタップしてね。1つの県に' + C.minVotes() + "票集まるまでは、順位を出さずに「集計中」と表示します。</p></div>";
     var seg = '<div class="seg" role="group" aria-label="表示の切り替え">' +
       '<button type="button" data-tab="pref" aria-pressed="' + (tab === "pref") + '">県から見る</button>' +
       '<button type="button" data-tab="type" aria-pressed="' + (tab === "type") + '">タイプから見る</button></div>';
@@ -952,13 +1172,16 @@
   function prefView(stats, selPref) {
     var mine = myType();
     var legend = '<h3>色は、その県でいちばん多いタイプのグループ</h3><div class="legend-items">' +
-      TF.GROUP_ORDER.map(function (gk) { return '<span class="g-' + gk + '"><i></i>' + TF.GROUPS[gk].name + "</span>"; }).join("") + "</div>";
+      TF.GROUP_ORDER.map(function (gk) { return '<span class="g-' + gk + '"><i></i>' + TF.GROUPS[gk].name + "</span>"; }).join("") +
+      '<span class="pending"><i></i>集計中（' + C.minVotes() + "票まで）</span></div>";
     var map = tileMap(stats, {
       selected: selPref,
       legend: legend,
       color: function (p) {
         var r = C.rankCounts(stats.prefs[p.code]);
         if (!r.total) return { cls: "", label: "データなし" };
+        var st = C.tallyStatus(stats.prefs[p.code]);
+        if (!st.ready) return { cls: "pending", label: "集計中（あと" + st.remaining + "票）" };
         var top = r.list[0];
         return { cls: g(top.type), code: top.type, label: "1位 " + top.type, tip: "1位 " + top.type + "（" + TYPES[top.type].nick + "）" + pct1(top.pct) + "%" };
       }
@@ -968,7 +1191,11 @@
     if (selPref === "all") { title = "全国"; counts = C.nationalCounts(stats); }
     else { var pref = TF.prefByCode(selPref) || TF.prefByCode(13); title = pref.name; counts = stats.prefs[pref.code] || {}; }
     var r = C.rankCounts(counts);
+    var st = C.tallyStatus(counts);
     var myRow = mine ? r.list.filter(function (x) { return x.type === mine; })[0] : null;
+    var shareText = st.ready
+      ? title + "でいちばん多い性格タイプは " + r.list[0].type + " ！ " + hashtags()
+      : title + "の性格タイプを集計中！ あなたも参加してね " + hashtags();
 
     var detail = '<section class="card" aria-labelledby="prefTitle" id="prefDetail">' +
       '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">' +
@@ -976,13 +1203,15 @@
       '<span class="small muted">回答 ' + fmt(r.total) + "人</span></div>" +
       (r.total === 0
         ? '<p class="muted" style="margin-top:12px">まだデータがないのだ。最初の1人になってほしいのだ！</p>'
+        : !st.ready
+        ? tallyHtml(title, counts, mine)
         : (r.total < 30 ? '<p class="small muted" style="margin-top:6px">※回答数が少ないため参考値です</p>' : "") +
           (myRow ? '<p style="margin:10px 0 4px;font-weight:700">あなたの <b>' + mine + "</b> は " + esc(title) + " で <b>" + myRow.rank + "位</b>（" + pct1(myRow.pct) + "%）</p>" : "") +
           '<div style="margin-top:12px" id="rankList">' + rankRows(r.list, 5, mine) + "</div>" +
           '<div class="btn-row" style="margin-top:14px"><button class="btn btn-sm" type="button" data-action="rank-all">16タイプすべて見る</button></div>') +
       '<div class="btn-row" style="margin-top:10px">' +
       (selPref !== "all" ? '<button class="btn btn-sm btn-ghost" type="button" data-pref-go="all">全国のランキング</button>' : "") +
-      '<button class="btn btn-sm btn-ghost" type="button" data-share="pref" data-share-text="' + esc(title + "でいちばん多い性格タイプは " + (r.list[0] ? r.list[0].type : "?") + " ！ " + hashtags()) + '" data-share-url="' + esc(appUrl("#/ranking?pref=" + selPref)) + '">' + icon("share") + "シェア</button></div>" +
+      '<button class="btn btn-sm btn-ghost" type="button" data-share="pref" data-share-text="' + esc(shareText) + '" data-share-url="' + esc(appUrl("#/ranking?pref=" + selPref)) + '">' + icon("share") + "シェア</button></div>" +
       "</section>";
 
     return '<div class="info-grid two">' +
@@ -993,8 +1222,9 @@
   function typeView(stats, selType) {
     var t = TYPES[selType];
     var nat = C.rankCounts(C.nationalCounts(stats));
+    var natReady = C.tallyStatus(C.nationalCounts(stats)).ready;
     var natRow = nat.list.filter(function (x) { return x.type === selType; })[0];
-    var list = C.prefRankingForType(stats, selType);
+    var list = C.prefRankingForType(stats, selType, null, C.minVotes()); // 票が足りない県は並べない
     var maxPct = list.length ? list[0].pct : 1;
     var minPct = list.length ? list[list.length - 1].pct : 0;
 
@@ -1002,13 +1232,16 @@
       return '<button type="button" class="' + g(c) + '" data-type-go="' + c + '" aria-pressed="' + (c === selType) + '">' + c + "</button>";
     }).join("") + "</div>";
 
-    var legend = '<h3>' + selType + '（' + esc(t.nick) + '）が多い県ほど色が濃い</h3><div class="legend-items"><span>少 <i style="background:color-mix(in srgb, var(--g) 10%, var(--paper))"></i><i style="background:color-mix(in srgb, var(--g) 50%, var(--paper))"></i><i style="background:var(--g)"></i> 多</span></div>';
+    var legend = '<h3>' + selType + '（' + esc(t.nick) + '）が多い県ほど色が濃い</h3><div class="legend-items"><span>少 <i style="background:color-mix(in srgb, var(--g) 10%, var(--paper))"></i><i style="background:color-mix(in srgb, var(--g) 50%, var(--paper))"></i><i style="background:var(--g)"></i> 多</span><span class="pending"><i></i>集計中（' + C.minVotes() + '票まで）</span></div>';
     var map = '<div class="' + g(selType) + '">' + tileMap(stats, {
       selected: null,
       legend: legend,
       color: function (p) {
         var item = list.filter(function (x) { return x.pref.code === p.code; })[0];
-        if (!item) return { label: "データなし" };
+        if (!item) {
+          var st = C.tallyStatus(stats.prefs[p.code]);
+          return st.total ? { cls: "pending", label: "集計中（あと" + st.remaining + "票）" } : { label: "データなし" };
+        }
         var k = maxPct === minPct ? 0.5 : (item.pct - minPct) / (maxPct - minPct);
         var mix = Math.round(10 + k * 85);
         return { style: "background:color-mix(in srgb, var(--g) " + mix + "%, var(--paper));" + (k > 0.6 ? "color:var(--g-on);" : ""), label: pct1(item.pct) + "%", tip: selType + " " + pct1(item.pct) + "%（" + item.rank + "位 / 47）", code: selType };
@@ -1029,20 +1262,25 @@
       '<section class="card ' + g(selType) + '" aria-labelledby="typeRankTitle">' +
       '<div style="display:flex;gap:12px;align-items:center;margin-bottom:12px"><div class="disc-sm">' + animal(selType) + "</div>" +
       '<div><h2 id="typeRankTitle" style="font-size:18px">' + selType + "（" + esc(t.nick) + "）が多い県</h2>" +
-      '<p class="small muted">全国平均 ' + (natRow ? pct1(natRow.pct) : "0.0") + "%</p></div></div>" +
-      (list.length ? rows : '<p class="muted">まだデータがないのだ。</p>') +
+      (natReady ? '<p class="small muted">全国平均 ' + (natRow ? pct1(natRow.pct) : "0.0") + "%</p>" : "") + "</div></div>" +
+      (list.length ? rows : '<p class="muted">まだ集計中なのだ。1つの県に' + C.minVotes() + "票集まると、ここに並ぶのだ。</p>") +
       "</section></div>" + voteCta();
   }
 
   function voteCta() {
     var mine = myType();
-    if (!TF.stats.isLive() || (store.vote && store.vote.type)) return "";
-    if (mine) {
-      return '<section class="card" style="background:var(--metan-tint);margin-top:14px;display:flex;gap:12px;align-items:center">' + avatar("metan", "smile") +
-        '<div style="flex:1"><b>あなたの1票で、ランキングが変わるわよ。</b><div style="margin-top:8px"><a class="btn btn-sm btn-metan" href="#/result">結果ページから参加する</a></div></div></section>';
+    if (!TF.stats.isLive()) return "";
+    if (hasVote()) {
+      return '<section class="card tint" style="margin-top:14px">' + votedLine() +
+        '<div class="btn-row" style="margin-top:8px"><a class="btn btn-sm" href="#/vote/done">投票した結果を見る</a>' +
+        '<a class="btn btn-sm btn-ghost" href="#/vote/pref?type=' + store.vote.type + "&pref=" + store.vote.pref + '">変更する（票は増えません）</a></div></section>';
     }
     return '<section class="card" style="background:var(--zunda-tint);margin-top:14px;display:flex;gap:12px;align-items:center">' + avatar("zunda", "happy") +
-      '<div style="flex:1"><b>診断すると、ランキングに参加できるのだ！</b><div style="margin-top:8px"><button class="btn btn-sm btn-metan" type="button" data-action="restart">診断する（約3分）</button></div></div></section>';
+      '<div style="flex:1"><b>あなたの1票で、県の集計が進むのだ！</b><div class="btn-row" style="margin-top:8px">' +
+      (mine
+        ? '<a class="btn btn-sm btn-zunda" href="#/vote/pref?type=' + mine + '">' + mine + "で参加する</a>"
+        : '<button class="btn btn-sm btn-zunda" type="button" data-action="restart">診断する（約3分）</button>') +
+      '<a class="btn btn-sm btn-metan" href="#/vote">自分のタイプを知っている</a></div></div></section>';
   }
 
   function bindRanking(stats, tab, selPref, selType) {
@@ -1208,7 +1446,7 @@
       '<section class="card prose"><h2 class="sec-title">ご注意</h2>' +
       "<p>この診断はエンターテインメントを目的とした非公式のものです。結果はあなたの性格の一面を切り取ったもので、能力や適性を決めつけるものではありません。</p>" +
       "<p>MBTI<sup>®</sup>は The Myers-Briggs Company の登録商標です。本サイトは同社および公式のMBTI検査とは関係ありません。タイプの呼び名と動物の組み合わせは、動画「MBTI動物図鑑」と同じものを使っています。動物のイラストと解説文は本サイトのオリジナルです。</p>" +
-      "<p>都道府県ランキングは、このサイトで診断した人の任意の投票をもとにした集計です。回答者の偏りがあるため、統計的に正確な分布ではありません。</p></section>" +
+      "<p>都道府県ランキングは、このサイトで参加した人（診断した人・自分のタイプをえらんだ人）の任意の投票をもとにした集計です。回答者の偏りがあるため、統計的に正確な分布ではありません。1つの県に" + C.minVotes() + "票集まるまでは、その県の順位は出しません。投票は1つの端末から1票です。</p></section>" +
       '<section class="card"><h2 class="sec-title">ナビゲーター</h2>' +
       talk([
         { who: "zunda", face: "happy", text: "ずんだもんなのだ！ ずんだ餅の妖精なのだ。" },

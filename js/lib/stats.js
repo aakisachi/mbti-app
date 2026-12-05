@@ -47,10 +47,10 @@ var TF = (globalThis.TF = globalThis.TF || {});
    *   ready=false … 集計サーバー未設定（準備中）
    *   error=true  … 読み込みに失敗
    */
-  function getStats() {
+  function getStats(opts) {
     var url = endpoint();
     if (!url) return Promise.resolve({ ready: false, updatedAt: null, prefs: {} });
-    var cached = readCache();
+    var cached = opts && opts.fresh ? null : readCache();
     if (cached) return Promise.resolve(cached);
     return fetch(url, { method: "GET", cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
@@ -64,34 +64,42 @@ var TF = (globalThis.TF = globalThis.TF || {});
       });
   }
 
-  // 端末ごとのランダムID（同じ端末からの投票は上書きされる）
+  // 端末ごとのランダムID（同じ端末からの投票は上書きされる）。
+  // 端末に保存できないときは null（その場合は投票を送らない。毎回新しいIDになって何票でも入ってしまうため）
   function deviceId() {
-    var key = "seikaku-lab:device";
-    try {
-      var id = localStorage.getItem(key);
-      if (!id) {
-        id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
-        localStorage.setItem(key, id);
-      }
-      return id;
-    } catch (e) {
-      return "anon-" + Math.random().toString(16).slice(2);
-    }
+    var storage;
+    try { storage = localStorage; } catch (e) { return null; }
+    return TF.core.persistentId(storage, "seikaku-lab:device", function () {
+      return crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2);
+    });
   }
 
+  var sending = false;
+
   /**
-   * 投票を送る（サーバー未設定のときは送らない）
+   * 投票を送る（サーバー未設定・端末にIDを保存できない・送信中のときは送らない）
+   * @returns {Promise<{ok:boolean, reason?:"off"|"no-storage"|"busy"|"network"}>}
    */
   function submitVote(prefCode, type) {
     var url = endpoint();
+    if (!url) return Promise.resolve({ ok: false, reason: "off" });
+    if (sending) return Promise.resolve({ ok: false, reason: "busy" });
+    var id = deviceId();
+    if (!id) return Promise.resolve({ ok: false, reason: "no-storage" });
     try { sessionStorage.removeItem(CACHE_KEY); } catch (e) {}
-    if (!url) return Promise.resolve({ ok: false });
-    var body = JSON.stringify({ id: deviceId(), pref: Number(prefCode), type: type });
+    sending = true;
+    var body = JSON.stringify({ id: id, pref: Number(prefCode), type: type });
     // text/plain で送るとプリフライトが発生しない（Apps Script 向け）
     return fetch(url, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: body })
       .then(function () { return { ok: true }; })
-      .catch(function () { return { ok: false }; });
+      .catch(function () { return { ok: false, reason: "network" }; })
+      .then(function (r) { sending = false; return r; });
   }
 
-  TF.stats = { getStats: getStats, submitVote: submitVote, isLive: function () { return !!endpoint(); } };
+  TF.stats = {
+    getStats: getStats,
+    submitVote: submitVote,
+    canStoreId: function () { return !!deviceId(); },
+    isLive: function () { return !!endpoint(); }
+  };
 })();
