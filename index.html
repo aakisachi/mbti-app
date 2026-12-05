@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>16タイプ せいかくラボ｜ずんだもん＆四国めたんと性格診断</title>
-<meta name="description" content="20問・約3分でわかる16タイプ性格診断。ずんだもんと四国めたんがナビゲート！ 毎日かわる運勢ランキング、都道府県ランキング、相性チェックも楽しめます。">
+<title>16タイプ せいかくラボ｜あなたの県には、どのタイプが多い？</title>
+<meta name="description" content="県ごとに、どの16タイプの人が多いかを集めるサイト。あなたのタイプ（わからなければ20問・約3分の診断）と住んでいる県を教えてください。集めるのはタイプと県だけです。">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#161914" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="canonical" href="https://aakisachi.github.io/mbti-app/">
+<link rel="canonical" href="https://seikaku-lab.pages.dev/">
 
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="16タイプ せいかくラボ">
-<meta property="og:title" content="16タイプ せいかくラボ｜ずんだもん＆四国めたんと性格診断">
-<meta property="og:description" content="20問・約3分でわかる16タイプ性格診断。毎日の運勢ランキングや都道府県ランキングも！">
-<meta property="og:url" content="https://aakisachi.github.io/mbti-app/">
-<meta property="og:image" content="https://aakisachi.github.io/mbti-app/og/default.png">
+<meta property="og:title" content="16タイプ せいかくラボ｜あなたの県には、どのタイプが多い？">
+<meta property="og:description" content="県ごとのタイプ集計に参加しよう。あなたのタイプと住んでいる県を教えてね。">
+<meta property="og:url" content="https://seikaku-lab.pages.dev/">
+<meta property="og:image" content="https://seikaku-lab.pages.dev/og/default.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="ja_JP">
@@ -46,10 +46,8 @@
     </a>
     <nav class="top-nav" aria-label="メインメニュー">
       <a href="#/" data-nav="home">ホーム</a>
-      <a href="#/fortune" data-nav="fortune">今日の運勢</a>
       <a href="#/ranking" data-nav="ranking">県別ランキング</a>
-      <a href="#/compat" data-nav="compat">相性チェック</a>
-      <a href="#/types" data-nav="types">16タイプ図鑑</a>
+      <a href="#/about" data-nav="about">このサイトについて</a>
     </nav>
     <button class="icon-btn" id="themeBtn" type="button" aria-label="ダークモードに切り替え">
       <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
@@ -64,9 +62,7 @@
 
 <footer class="site-footer">
   <nav class="footer-links" aria-label="サイト情報">
-    <a href="#/about">この診断について</a>
-    <a href="#/secrets">ひみつの会話</a>
-    <a href="#/types">16タイプ図鑑</a>
+    <a href="#/about">このサイトについて</a>
   </nav>
   <p class="footer-note">
     本サイトはエンターテインメントを目的とした非公式の性格診断です。MBTI<sup>®</sup>は The Myers-Briggs Company の登録商標であり、本サイトとは関係ありません。
@@ -82,21 +78,13 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
     <span>ホーム</span>
   </a>
-  <a href="#/fortune" data-nav="fortune">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-    <span>運勢</span>
-  </a>
   <a href="#/ranking" data-nav="ranking">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-    <span>県別</span>
+    <span>県別ランキング</span>
   </a>
-  <a href="#/compat" data-nav="compat">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-    <span>相性</span>
-  </a>
-  <a href="#/types" data-nav="types">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-    <span>図鑑</span>
+  <a href="#/about" data-nav="about">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v5.5M12 7.5v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <span>このサイトについて</span>
   </a>
 </nav>
 
@@ -106,8 +94,6 @@
 <script src="js/data/questions.js"></script>
 <script src="js/data/types.js"></script>
 <script src="js/data/prefectures.js"></script>
-<script src="js/data/fortune.js"></script>
-<script src="js/art/animals.js"></script>
 <script src="js/art/navigators.js"></script>
 <script src="js/lib/core.js"></script>
 <script src="js/lib/stats.js"></script>

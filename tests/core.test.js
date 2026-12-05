@@ -6,6 +6,17 @@ const C = TF.core;
 
 const N = TF.QUESTIONS.length;
 const fill = (v) => TF.QUESTIONS.map(() => v);
+// テスト用のシード付き乱数（mulberry32）
+const rng = (seed) => {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
 
 // ---------------------------------------------------------- 質問データ
 test("質問は20問で、4指標×5問ずつ", () => {
@@ -44,7 +55,7 @@ test("各タイプに振り切った回答で、そのタイプが100%になる"
 });
 
 test("割合は常に合計100％・0〜100の範囲", () => {
-  const rand = C.rng(42);
+  const rand = rng(42);
   for (let i = 0; i < 300; i++) {
     const answers = TF.QUESTIONS.map(() => Math.floor(rand() * 5) - 2);
     const r = C.computeResult(answers);
@@ -66,31 +77,22 @@ test("同点のときは、その指標で最初に傾いた回答を優先す�
 });
 
 // ---------------------------------------------------------- タイプデータ
-test("16タイプすべてに必要なデータがそろっている", () => {
+test("16タイプすべてに呼び名とひとことがある（動物の話は出さない）", () => {
   assert.equal(TF.TYPE_ORDER.length, 16);
   assert.equal(new Set(TF.TYPE_ORDER).size, 16);
-  const keys = ["animal", "nick", "catch", "title", "desc", "strengths", "weak", "love", "work", "stress", "growth", "careers", "best", "good", "talk"];
-  TF.TYPE_ORDER.forEach((code) => {
-    const f = TF.TYPES[code].fact;
-    assert.ok(f && f.title && f.text, `${code}.fact`);
-  });
   const nicks = new Set();
-  const animals = new Set();
   TF.TYPE_ORDER.forEach((code) => {
     const t = TF.TYPES[code];
-    keys.forEach((k) => assert.ok(t[k] && t[k].length, `${code}.${k}`));
-    t.best.forEach((b) => { assert.ok(TF.TYPES[b.t], `${code} best ${b.t}`); assert.notEqual(b.t, code); assert.ok(b.why); });
-    t.good.forEach((c) => { assert.ok(TF.TYPES[c], `${code} good ${c}`); assert.notEqual(c, code); });
-    t.talk.forEach((l) => assert.ok(["zunda", "metan"].includes(l.who)));
+    assert.ok(t.nick, `${code}.nick`);
+    assert.ok(t.title, `${code}.title`);
+    assert.doesNotMatch(t.title, /狼|犬|猫|鳥|動物/, `${code}.title`);
     nicks.add(t.nick);
-    animals.add(t.animal);
-    assert.ok(TF.animalSvg(code).startsWith("<svg"), `${code} の動物SVG`);
   });
-  assert.equal(nicks.size, 16, "ニックネームが重複していない");
-  assert.equal(animals.size, 16, "動物が重複していない");
+  assert.equal(nicks.size, 16, "呼び名が重複していない");
+  assert.equal(Object.keys(TF.TYPES).length, 16);
 });
 
-test("タイプの呼び名は動画「MBTI動物図鑑」と同じ", () => {
+test("タイプの呼び名", () => {
   const names = {
     INTJ: "建築家", INTP: "論理学者", ENTJ: "指揮官", ENTP: "討論者",
     INFJ: "提唱者", INFP: "仲介者", ENFJ: "主人公", ENFP: "運動家",
@@ -100,76 +102,11 @@ test("タイプの呼び名は動画「MBTI動物図鑑」と同じ", () => {
   Object.keys(names).forEach((code) => assert.equal(TF.TYPES[code].nick, names[code], code));
 });
 
-test("動物は動画「MBTI動物図鑑」と同じ組み合わせ", () => {
-  const zukan = {
-    INTJ: "カラス", INTP: "タコ", ENTJ: "シャチ", ENTP: "キツネ",
-    INFJ: "オオカミ", INFP: "ハムスター", ENFJ: "ゾウ", ENFP: "カワウソ",
-    ISTJ: "ビーバー", ISFJ: "秋田犬", ESTJ: "ボーダーコリー", ESFJ: "カピバラ",
-    ISTP: "ラッコ", ISFP: "ネコ", ESTP: "カンガルー", ESFP: "イルカ"
-  };
-  Object.keys(zukan).forEach((code) => assert.equal(TF.TYPES[code].animal, zukan[code], code));
-});
-
 test("グループ判定", () => {
   assert.equal(TF.groupOf("INTJ"), "NT");
   assert.equal(TF.groupOf("ENFP"), "NF");
   assert.equal(TF.groupOf("ISFJ"), "SJ");
   assert.equal(TF.groupOf("ESTP"), "SP");
-});
-
-// ---------------------------------------------------------- 相性
-test("相性は対称で、55〜99%の範囲", () => {
-  TF.TYPE_ORDER.forEach((a) => {
-    TF.TYPE_ORDER.forEach((b) => {
-      const x = C.compat(a, b);
-      const y = C.compat(b, a);
-      assert.equal(x.score, y.score, `${a}-${b}`);
-      assert.equal(x.level, y.level);
-      assert.ok(x.score >= 55 && x.score <= 99);
-      assert.equal(x.axes.length, 4);
-    });
-  });
-});
-
-test("ベストパートナーは最高ランクで、理由つき", () => {
-  TF.TYPE_ORDER.forEach((a) => {
-    TF.TYPES[a].best.forEach((b) => {
-      const r = C.compat(a, b.t);
-      assert.equal(r.level, "best");
-      assert.ok(r.score >= 92);
-      assert.ok(r.why);
-    });
-  });
-  assert.equal(C.compat("INFP", "INFP").level, "same");
-});
-
-// ---------------------------------------------------------- 運勢
-test("運勢は日付ごとに固定で、16タイプの並べ替えになっている", () => {
-  const a = C.fortune("2026-10-11");
-  const b = C.fortune("2026-10-11");
-  const c = C.fortune("2026-10-12");
-  assert.deepEqual(a, b);
-  assert.notDeepEqual(a.map((x) => x.type), c.map((x) => x.type));
-  assert.deepEqual(a.map((x) => x.type).sort(), TF.TYPE_ORDER.slice().sort());
-  a.forEach((x, i) => {
-    assert.equal(x.rank, i + 1);
-    assert.notEqual(x.luckyType, x.type);
-    Object.values(x.stars).forEach((s) => assert.ok(s >= 1 && s <= 5));
-  });
-});
-
-// ---------------------------------------------------------- スタンプ
-test("訪問スタンプの連続日数と合計", () => {
-  const v = C.visitStats(["2026-10-09", "2026-10-10", "2026-10-11", "2026-10-11", "2026-10-01"], "2026-10-11");
-  assert.equal(v.total, 4);
-  assert.equal(v.streak, 3);
-  assert.equal(C.visitStats(["2026-10-09"], "2026-10-11").streak, 0);
-  assert.equal(C.addDays("2026-03-01", -1), "2026-02-28");
-  assert.equal(C.addDays("2026-12-31", 1), "2027-01-01");
-});
-
-test("ひみつの会話は日数の少ない順", () => {
-  for (let i = 1; i < TF.SECRETS.length; i++) assert.ok(TF.SECRETS[i].need > TF.SECRETS[i - 1].need);
 });
 
 // ---------------------------------------------------------- 都道府県

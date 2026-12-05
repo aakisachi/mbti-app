@@ -2,12 +2,11 @@
   "name": "seikaku-lab",
   "version": "2.0.0",
   "private": true,
-  "description": "16タイプ せいかくラボ — ずんだもん＆四国めたんがナビゲートする性格診断サイト",
+  "description": "16タイプ せいかくラボ — 県ごとにどの16タイプが多いかを集めるサイト",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "build:pages": "node tools/build-share-pages.js",
     "build:og": "node tools/build-og-images.js",
-    "build": "npm run build:pages && npm run build:og"
+    "build": "npm run build:og"
   },
   "devDependencies": {
     "playwright-core": "1.47.2"

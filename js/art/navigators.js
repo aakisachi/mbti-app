@@ -8,7 +8,7 @@ var TF = (globalThis.TF = globalThis.TF || {});
 
 (function () {
   TF.NAV_INFO = {
-    zunda: { name: "ずんだもん", file: "zundamon", first: "ボク" },
+    zunda: { name: "ずんだもん", file: "zundamon", first: "僕" },
     metan: { name: "四国めたん", file: "metan", first: "わたくし" }
   };
 

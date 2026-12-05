@@ -1,39 +1,47 @@
 # 16タイプ せいかくラボ
 
-ずんだもん＆四国めたんがナビゲートする、20問・約3分の16タイプ性格診断サイトです。
-ビルド不要の静的サイト（HTML / CSS / JavaScript）なので、GitHub Pages などにそのまま置けば動きます。
+「あなたの県には、どのタイプが多い？」——住んでいる県ごとに、どの16タイプの人が多いかを集めて見せるサイトです。
+ずんだもん＆四国めたんが案内します。ビルド不要の静的サイト（HTML / CSS / JavaScript）なので、Cloudflare Pages などにそのまま置けば動きます。
 
 ## できること
 
-| 機能 | 内容 |
+| 画面 | 内容 |
 | --- | --- |
-| 性格診断 | 4指標×5問＝20問。5段階で回答し、各指標の傾きを％で表示 |
-| 結果ページ | 16の動物キャラクター、強み・注意点・恋愛・仕事・ストレス・成長のヒント・相性 |
-| シェア | X / LINE / リンクコピー / スマホの共有メニュー。タイプごとにSNS用の画像（OGP）つき |
-| 今日の運勢 | 16タイプの順位が毎日0時に変わる。ラッキーアイテム・カラー・ラッキータイプ |
-| 県別ランキング | 47都道府県のタイル地図。県ごとの多いタイプ／タイプごとの多い県 |
-| 相性チェック | 2タイプの相性スコアと4指標ごとの解説。友達に「相性診断リンク」を送れる |
-| ずんだスタンプ | 来た日にスタンプ。日数に応じて「ひみつの会話」が解放される |
-| 16タイプ図鑑 | 4グループ×4タイプの一覧と解説ページ |
+| ホーム | 入口は2つ：「診断する（20問・約3分）」／「自分のタイプを知っている」。下にいまの集計（全国の回答数・小さい地図） |
+| 診断 → 結果 | 4指標×5問＝20問。結果はタイプ・呼び名・ひとこと・4つの指標の傾き。すぐ下で住んでいる県をえらんで投票 |
+| タイプをえらぶ → 県 → 投票 | 自分のタイプを知っている人用。16タイプからえらび、住んでいる県をえらんで投票 |
+| 投票後 | 「あなたは ◯◯県で ◯人目の ◯◯タイプ」と、その県のいまの集計 |
+| 県別ランキング | 47都道府県のマス目の地図。県から見る（多いタイプ）／タイプから見る（多い県） |
+| このサイトについて | 集計のしかた・診断のしくみ・注意書き・クレジット |
 
-そのほか、ダークモード、キーボード操作（1〜5キーで回答）、「動きを減らす」設定への対応、途中保存（続きから再開）があります。
+- 1つの県に `MIN_VOTES_TO_SHOW`（20）票集まるまでは、その県の順位は出さずに「集計中・あと◯票」と表示します。
+- 投票は1つの端末から1票。県やタイプを変えると前の投票と入れ替わります（票は増えません）。端末に番号を保存できないブラウザからは送りません。
+- そのほか、ダークモード、キーボード操作（1〜5キーで回答）、「動きを減らす」設定への対応、途中保存（続きから再開）があります。
 
-## 公開する（GitHub Pages）
+## タイプの印
 
-1. このブランチを `main` にマージします。
-2. GitHub のリポジトリで **Settings → Pages** を開きます。
-3. **Build and deployment** の Source を「Deploy from a branch」、Branch を `main` / `/ (root)` にして Save します。
-4. 数分後、`https://aakisachi.github.io/mbti-app/` で公開されます。
+タイプは `js/app.js` の `typeMark(code, size)` で表示しています（グループの色の丸にタイプの4文字）。
+`js/config.js` の `TYPE_ART` を `"image"` にすると、`img/types/<小文字のタイプ>.webp`（例：`img/types/intp.webp`）を丸の中に出します。画像が読めないタイプは4文字の丸のままです。
 
-公開URLが違う場合（独自ドメインなど）は、次の3か所を書き換えてください。
+## 公開する（Cloudflare Pages）
 
+公開先は `https://seikaku-lab.pages.dev/`（Cloudflare Pages のプロジェクト名 `seikaku-lab`）です。
+
+```bash
+bash tools/deploy.sh
+```
+
+サイトに必要なファイル（`index.html`・`favicon.svg`・`css/`・`js/`・`img/`・`og/`）だけを `.deploy/` に集めて、`wrangler pages deploy` で送ります。テストに通らないと送りません。
+
+公開URLを変える場合は、次の3か所を書き換えてください。
+
+- `index.html` の `canonical`・`og:url`・`og:image`
 - `js/config.js` の `SITE_URL`
-- `index.html` の `canonical` / `og:url` / `og:image`
-- そのあと `npm run build:pages` でシェア用ページを作り直す
+- `tools/deploy.sh` の `PROJECT`
 
 ## 都道府県ランキングを本物のデータにする（任意）
 
-設定しないあいだは、ランキングのページは「準備中」と表示され、結果ページの投票フォームも出ません。
+設定しないあいだは、ランキングのページは「準備中」と表示され、投票もできません。
 Google スプレッドシートと Apps Script を使うと、無料で本物の集計に切り替えられます。
 
 1. Google スプレッドシートを新規作成します（名前は自由）。
@@ -53,17 +61,15 @@ Google スプレッドシートと Apps Script を使うと、無料で本物の
 index.html            画面の骨組み
 css/style.css         デザイン（ライト／ダーク）
 js/config.js          公開URL・集計サーバーURLなどの設定
-js/data/*.js          質問・16タイプ・都道府県・運勢のデータ
-js/art/animals.js     16タイプの動物キャラクター（SVG）
+js/data/*.js          質問・16タイプ（呼び名・ひとこと）・都道府県のデータ
 js/art/navigators.js  ナビゲーター画像の表示
 img/                  ずんだもん・四国めたんの画像
-js/lib/core.js        スコア計算・相性・運勢などのロジック（画面に依存しない）
+js/lib/core.js        スコア計算・集計・1端末1票などのロジック（画面に依存しない）
 js/lib/stats.js       集計サーバーとの通信
 js/app.js             画面の切り替えと描画
 gas/Code.gs           集計サーバー（Google Apps Script）
-t/*.html              SNSシェア用ページ（タイプごとのOGP）
-og/*.png              SNSシェア用画像
-tools/                シェアページ・OGP画像の生成スクリプト
+og/default.png        SNSシェア用画像
+tools/                OGP画像の生成スクリプト
 tests/                ロジックのテスト
 ```
 
@@ -71,15 +77,13 @@ tests/                ロジックのテスト
 
 ```sh
 npm test               # ロジックのテスト（Node.js 18 以上）
-npm run build:pages    # t/*.html を作り直す（タイプのデータや SITE_URL を変えたとき）
 npm install            # OGP画像の生成に使う playwright-core を入れる
-npm run build:og       # og/*.png を作り直す（CHROMIUM_PATH で Chromium の場所を指定可）
+npm run build:og       # og/default.png を作り直す（CHROMIUM_PATH で Chromium の場所を指定可）
 ```
 
 ## クレジット・注意
 
 - 本サイトはエンターテインメントを目的とした非公式の性格診断です。
-- タイプの呼び名・動物の組み合わせ・キャッチコピー・豆知識は、動画「[全16タイプを動物に例えると【MBTI動物図鑑】](https://youtu.be/BtRgBOsQQQw)」に合わせています（`js/config.js` の `ANIMAL_VIDEO_URL`）。
-- MBTI® は The Myers-Briggs Company の登録商標です。本サイトは同社および公式のMBTI検査とは関係ありません。動物のイラストと解説文はオリジナルです。
+- MBTI® は The Myers-Briggs Company の登録商標です。本サイトは同社および公式のMBTI検査とは関係ありません。
 - ずんだもん・四国めたん © 東北ずん子・ずんだもんプロジェクト（SSS合同会社）。[キャラクター利用ガイドライン](https://zunko.jp/guideline.html)に基づいて使用しています。ナビゲーターのイラストは `img/` の画像です。画像の入手元に別の規約やクレジット表記の指定がある場合は、それに従ってフッターにも追記してください。商用利用する場合などは、必ず最新のガイドラインを確認してください。
 - フォント：[Mochiy Pop One](https://fonts.google.com/specimen/Mochiy+Pop+One)、[M PLUS Rounded 1c](https://fonts.google.com/specimen/M+PLUS+Rounded+1c)、[Fredoka](https://fonts.google.com/specimen/Fredoka)（SIL Open Font License）

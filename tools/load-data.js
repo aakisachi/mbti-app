@@ -7,8 +7,6 @@ const FILES = [
   "js/data/questions.js",
   "js/data/types.js",
   "js/data/prefectures.js",
-  "js/data/fortune.js",
-  "js/art/animals.js",
   "js/art/navigators.js",
   "js/lib/core.js"
 ];

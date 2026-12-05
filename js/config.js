@@ -8,9 +8,9 @@ TF.CONFIG = {
   // サイト名
   SITE_NAME: "16タイプ せいかくラボ",
 
-  // 公開URL（末尾スラッシュあり）。シェア用ページやOGP画像の絶対URLに使います。
-  // GitHub Pages で公開する場合: https://<ユーザー名>.github.io/<リポジトリ名>/
-  SITE_URL: "https://aakisachi.github.io/mbti-app/",
+  // 公開URL（末尾スラッシュあり）。シェア用のURLやOGP画像の絶対URLに使います。
+  // Cloudflare Pages で公開しています（プロジェクト名 seikaku-lab）。
+  SITE_URL: "https://seikaku-lab.pages.dev/",
 
   // 都道府県ランキングの集計サーバー（Google Apps Script のウェブアプリURL）。
   // 空文字のあいだは、ランキングを「準備中」と表示し、投票フォームも出しません。設定方法は README を参照。
@@ -20,9 +20,11 @@ TF.CONFIG = {
   // この数に届くまでは「集計中・あと◯票」とだけ表示します（少ない票で「◯◯県の1位は…」と出さないため）。
   MIN_VOTES_TO_SHOW: 20,
 
-  // 動画「全16タイプを動物に例えると【MBTI動物図鑑】」のURL（YouTubeなど）。
-  // 設定すると、各タイプの「なぜこの動物？」に動画へのボタンが出ます。
-  ANIMAL_VIDEO_URL: "https://youtu.be/BtRgBOsQQQw",
+  // タイプの印の見せ方。
+  //   "none"  … グループの色の丸に、タイプの4文字を入れる（いまはこちら）
+  //   "image" … img/types/<小文字のタイプ>.webp（例：img/types/intp.webp）を丸の中に出す
+  //             画像が読めないタイプは、4文字の丸のまま表示します。
+  TYPE_ART: "none",
 
   // シェア時のハッシュタグ
   HASHTAGS: ["せいかくラボ", "16タイプ診断"]

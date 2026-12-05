@@ -92,7 +92,7 @@ TF.QUIZ_LINES = [
   { who: "metan", face: "normal", text: "迷ったら、最初に浮かんだほうを選びなさい。" },
   { who: "zunda", face: "happy", text: "もうすぐ半分なのだ！" },
   { who: "metan", face: "smile", text: "ちょうど半分よ。あと10問、がんばって。" },
-  { who: "zunda", face: "happy", text: "ボクもワクワクしてきたのだ！" },
+  { who: "zunda", face: "happy", text: "僕もワクワクしてきたのだ！" },
   { who: "metan", face: "normal", text: "深く考えすぎないのがポイントよ。" },
   { who: "zunda", face: "think", text: "あなたは何タイプかな〜？" },
   { who: "metan", face: "normal", text: "残り7問。集中力、続いてる？" },
